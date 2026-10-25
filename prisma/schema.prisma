@@ -1,0 +1,112 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TaskStatus {
+  QUEUED
+  PLANNING
+  IN_PROGRESS
+  TESTING
+  REVIEW
+  AWAITING_APPROVAL
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model Repository {
+  id        String   @id @default(cuid())
+  name      String
+  url       String
+  defaultBranch String @default("main")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tasks     Task[]
+
+  @@unique([url])
+  @@index([name])
+}
+
+model Task {
+  id           String     @id @default(cuid())
+  title        String
+  description  String     @db.Text
+  status       TaskStatus @default(QUEUED)
+  repositoryId String
+  repository   Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
+  runs         TaskRun[]
+  events       TaskEvent[]
+  artifacts    Artifact[]
+
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([repositoryId, status])
+  @@index([createdAt])
+}
+
+model TaskRun {
+  id          String   @id @default(cuid())
+  taskId      String
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  attempt     Int      @default(1)
+  status      String   @default("queued")
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  error       String?  @db.Text
+  summary     String?  @db.Text
+
+  createdAt   DateTime @default(now())
+
+  @@unique([taskId, attempt])
+  @@index([taskId, createdAt])
+}
+
+model TaskEvent {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  type      String
+  message   String   @db.Text
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([taskId, createdAt])
+}
+
+model Artifact {
+  id          String   @id @default(cuid())
+  taskId      String
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  type        String
+  name        String
+  storagePath String?
+  content     String?  @db.Text
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([taskId, type])
+}
+
+model CodeChunk {
+  id         String   @id @default(cuid())
+  repositoryUrl String
+  commitSha  String
+  filePath   String
+  chunkIndex Int
+  language   String?
+  content    String   @db.Text
+  embedding  Unsupported("vector(1536)")?
+  createdAt  DateTime @default(now())
+
+  @@unique([repositoryUrl, commitSha, filePath, chunkIndex])
+  @@index([repositoryUrl, commitSha])
+}

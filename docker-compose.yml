@@ -1,0 +1,22 @@
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: gopilot-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gopilot
+      POSTGRES_PASSWORD: gopilot_dev_password
+      POSTGRES_DB: gopilot
+    ports:
+      - "5432:5432"
+    volumes:
+      - gopilot_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gopilot -d gopilot"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  gopilot_data:
