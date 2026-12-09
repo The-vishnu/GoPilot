@@ -20,11 +20,39 @@ enum TaskStatus {
   CANCELLED
 }
 
+model User {
+  id          String       @id @default(cuid())
+  githubId    Int          @unique
+  username    String       @unique
+  name        String?
+  avatarUrl   String?
+  githubToken String       @db.Text
+  sessions    Session[]
+  repositories Repository[]
+  tasks       Task[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
 model Repository {
   id        String   @id @default(cuid())
   name      String
   url       String
   defaultBranch String @default("main")
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -32,6 +60,7 @@ model Repository {
 
   @@unique([url])
   @@index([name])
+  @@index([userId])
 }
 
 model Task {
@@ -41,6 +70,8 @@ model Task {
   status       TaskStatus @default(QUEUED)
   repositoryId String
   repository   Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  userId       String?
+  user         User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   runs         TaskRun[]
   events       TaskEvent[]
@@ -50,6 +81,7 @@ model Task {
   updatedAt    DateTime   @updatedAt
 
   @@index([repositoryId, status])
+  @@index([userId])
   @@index([createdAt])
 }
 
